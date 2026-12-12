@@ -66,6 +66,17 @@ const noLoanEntry: CollectorPortfolioEntry = {
   overdueDays: 0,
 };
 
+// The payment of the day finished the loan: no active loan is left, but the RPC keeps the payment
+// and the installment due today in the day's route.
+const paidOffTodayEntry: CollectorPortfolioEntry = {
+  ...noLoanEntry,
+  customerId: 'customer-5',
+  dni: '40123456',
+  fullName: 'Dimas Rojas',
+  todayScheduledAmount: 30,
+  todayCollectedAmount: 90,
+};
+
 describe('CollectionDashboardStore', () => {
   let store: CollectionDashboardStore;
   let repository: {
@@ -116,6 +127,21 @@ describe('CollectionDashboardStore', () => {
     expect(current?.risk).toBe('current');
     expect(noLoan?.risk).toBe('paid');
     expect(noLoan?.loanStatus).toBe('PAID');
+  });
+
+  it('keeps a loan finished today in the route: its payment and its installment count', async () => {
+    repository.listPortfolio.mockResolvedValue([overdueEntry, currentEntry, paidOffTodayEntry]);
+    await store.load();
+
+    expect(store.summary()).toMatchObject({ dueToday: 3, expectedToday: 50, collectedToday: 100 });
+    expect(store.clients().find((client) => client.id === 'customer-5')?.paidToday).toBe(true);
+  });
+
+  it('never reports a negative amount left when the day collects more than its goal', async () => {
+    repository.listPortfolio.mockResolvedValue([overdueEntry, paidOffTodayEntry]);
+    await store.load();
+
+    expect(store.summary()).toMatchObject({ remainingToday: 0, completionPercentage: 100 });
   });
 
   it('filters defaulted clients, leaving out a client with exactly 5 overdue days', async () => {

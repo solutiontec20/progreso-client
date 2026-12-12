@@ -6,7 +6,7 @@
 |---|---|
 | Organización cliente | ______________________________ |
 | Versión del sistema | ______________________________ |
-| Versión del manual | 0.4 |
+| Versión del manual | 0.11 |
 | Fecha | 3 de diciembre de 2026 |
 | Elaborado por | Equipo TI |
 | Revisado por | ______________________________ |
@@ -32,6 +32,7 @@
 | 0.8 | 08/12/2026 | Se incorporan el aviso **¿Es este cliente?** al registrar clientes, el motivo para registrarlo igual, el reporte **Posibles duplicados** y el formato obligatorio de DNI (8 dígitos) y teléfono (9 dígitos que empiezan con 9) | Equipo TI |
 | 0.9 | 10/12/2026 | Se incorporan la **Fecha del pago** al registrar pagos desde la administración, la anulación descontada en la caja del día del pago y el cierre de caja con montos netos de anulaciones | Equipo TI |
 | 0.10 | 11/12/2026 | Se incorpora la anulación directa de un préstamo desde su detalle, reservada al administrador, que reactiva el préstamo anterior al anular una renovación y cierra sus solicitudes pendientes. Aprobar una solicitud de anulación de préstamo también queda reservado al administrador | Equipo TI |
+| 0.11 | 12/12/2026 | En **Cobranza de hoy**, **Cobrado** incluye los pagos que terminan de pagar un préstamo o se hacen antes de renovarlo, y coincide con el cierre de caja. La meta del día ya no baja cuando un cliente termina de pagar o renueva | Equipo TI |
 
 ### 1.2 Objetivo
 
@@ -576,6 +577,8 @@ El supervisor comparte las pantallas operativas de administración, pero **no cr
 4. Use los filtros de cobranza y el orden disponible para priorizar atrasos.
 5. Seleccione la tarjeta del cliente o la acción de pago para abrir su detalle.
 6. Use la paginación para recorrer la lista completa.
+
+**Cobrado** suma todos los pagos vigentes que registró hoy, también el que termina de pagar un préstamo o se hace antes de renovarlo, y coincide con el total cobrado de su cierre de caja. **Esperado** y **Cobrar hoy** no bajan durante el día: si un cliente paga hoy y termina o renueva su préstamo, sigue en la meta y aparece como **Pagó hoy**.
 
 **Resultado esperado:** se muestra únicamente la cartera asignada al cobrador y se abre el cliente seleccionado.
 

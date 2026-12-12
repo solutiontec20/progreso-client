@@ -1,6 +1,7 @@
 import { computed, inject, Injectable, signal } from '@angular/core';
 import { AppError } from '../../core/errors/app-error';
 import { currentLimaDate } from '../../core/calculations/date-time';
+import { roundMoney } from '../../core/calculations/money';
 import { matchesSearchWords, toSearchWords } from '../../core/calculations/text';
 import {
   CollectorPortfolioEntry,
@@ -15,6 +16,7 @@ import {
   CollectionFilter,
   CollectionRisk,
   CollectionSort,
+  CollectionSummary,
 } from './collection.model';
 
 @Injectable()
@@ -34,22 +36,29 @@ export class CollectionDashboardStore {
     this.entries().map((entry) => this.toCollectionClient(entry)),
   );
 
-  readonly summary = computed(() => {
+  /**
+   * The day's route. `collector_list_portfolio` keeps in it the loans collected today even when
+   * that payment finished or renewed them, so every client counts here, not only those with an
+   * active loan: "Cobrado" then matches the cash closure and the goal does not drop during the day.
+   */
+  readonly summary = computed<CollectionSummary>(() => {
     const clientsList = this.clients();
-    const activeClients = clientsList.filter((client) => client.loanStatus === 'ACTIVE');
-    const expectedToday = activeClients
-      .filter((client) => client.hasDueToday)
-      .reduce((total, client) => total + client.installmentAmount, 0);
-    const collectedToday = activeClients.reduce(
-      (total, client) => total + client.collectedToday,
-      0,
+    const routeClients = clientsList.filter((client) => client.hasDueToday);
+    const expectedToday = roundMoney(
+      routeClients.reduce((total, client) => total + client.scheduledToday, 0),
+    );
+    const collectedToday = roundMoney(
+      clientsList.reduce((total, client) => total + client.collectedToday, 0),
     );
 
     return {
-      dueToday: activeClients.filter((client) => client.hasDueToday).length,
+      dueToday: routeClients.length,
       expectedToday,
       collectedToday,
-      overdueClients: activeClients.filter((client) => client.overdueDays > 0).length,
+      remainingToday: Math.max(0, roundMoney(expectedToday - collectedToday)),
+      overdueClients: clientsList.filter(
+        (client) => client.loanStatus === 'ACTIVE' && client.overdueDays > 0,
+      ).length,
       completionPercentage:
         expectedToday === 0 ? 0 : Math.min(100, Math.round((collectedToday / expectedToday) * 100)),
     };
@@ -174,6 +183,7 @@ export class CollectionDashboardStore {
       overdueDays: entry.overdueDays,
       risk,
       hasDueToday: entry.todayScheduledAmount > 0,
+      scheduledToday: entry.todayScheduledAmount,
       paidToday: entry.todayCollectedAmount > 0,
       collectedToday: entry.todayCollectedAmount,
       loanStatus: entry.isLoanActive ? 'ACTIVE' : 'PAID',
