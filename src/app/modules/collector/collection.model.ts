@@ -28,6 +28,7 @@ export interface CollectionClient {
   readonly overdueDays: number;
   readonly risk: CollectionRisk;
   readonly hasDueToday: boolean;
+  readonly scheduledToday: number;
   readonly paidToday: boolean;
   readonly collectedToday: number;
   readonly loanStatus: 'ACTIVE' | 'PAID';
@@ -37,6 +38,7 @@ export interface CollectionSummary {
   readonly dueToday: number;
   readonly expectedToday: number;
   readonly collectedToday: number;
+  readonly remainingToday: number;
   readonly overdueClients: number;
   readonly completionPercentage: number;
 }

@@ -62,7 +62,7 @@ select set_config(
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(26);
+select plan(32);
 
 insert into auth.users (id, email)
 values
@@ -524,6 +524,182 @@ select results_eq(
     order by c.id
   $$,
   'Portfolio figures match installment_balances for every customer of the caller'
+);
+
+-- The day's route counts every payment of the day. A payment that finishes
+-- the loan, or that comes before its renewal, keeps counting and keeps the
+-- installment due that day in the goal. A loan renewed without a payment of
+-- the day leaves the route, and payments registered for another collector
+-- never count. Weekly loans started 7 days ago are due today on any weekday.
+select *
+from public.collector_create_customer_loan(
+  '83100044', 'Cliente Liquida Hoy', null, 'Test address', null,
+  100, 10, 'weekly', 2, current_setting('cobranzapro_test.today')::date - 7
+);
+
+select *
+from public.collector_create_customer_loan(
+  '84200055', 'Cliente Renueva Pagando', null, 'Test address', null,
+  100, 10, 'weekly', 2, current_setting('cobranzapro_test.today')::date - 7
+);
+
+select *
+from public.collector_create_customer_loan(
+  '85300066', 'Cliente Renueva Sin Pagar', null, 'Test address', null,
+  100, 10, 'weekly', 2, current_setting('cobranzapro_test.today')::date - 7
+);
+
+select *
+from public.register_payment(
+  (
+    select l.id
+    from public.loans l
+    join public.customers c on c.id = l.customer_id
+    where c.document_number = '83100044'
+  ),
+  110,
+  'cash'
+);
+
+select *
+from public.register_payment(
+  (
+    select l.id
+    from public.loans l
+    join public.customers c on c.id = l.customer_id
+    where c.document_number = '84200055'
+  ),
+  20,
+  'cash'
+);
+
+select *
+from public.renew_loan(
+  (
+    select l.id
+    from public.loans l
+    join public.customers c on c.id = l.customer_id
+    where c.document_number = '84200055'
+  ),
+  200, 10, 'weekly', 2, current_setting('cobranzapro_test.today')::date
+);
+
+select *
+from public.renew_loan(
+  (
+    select l.id
+    from public.loans l
+    join public.customers c on c.id = l.customer_id
+    where c.document_number = '85300066'
+  ),
+  200, 10, 'weekly', 2, current_setting('cobranzapro_test.today')::date
+);
+
+-- Collector B collects a customer today and the administrator then moves that
+-- customer to Collector A: the payment stays in B's cash day, so A's route
+-- must not count it.
+set local request.jwt.claim.sub = '71000000-0000-0000-0000-000000000002';
+
+select *
+from public.collector_create_customer_loan(
+  '86400077', 'Cliente Reasignado Hoy', null, 'Test address', null,
+  100, 10, 'weekly', 2, current_setting('cobranzapro_test.today')::date - 7
+);
+
+select *
+from public.register_payment(
+  (
+    select l.id
+    from public.loans l
+    join public.customers c on c.id = l.customer_id
+    where c.document_number = '86400077'
+  ),
+  7,
+  'cash'
+);
+
+set local request.jwt.claim.sub = '71000000-0000-0000-0000-000000000004';
+
+update public.customers
+set collector_id = '71000000-0000-0000-0000-000000000001'
+where document_number = '86400077';
+
+set local request.jwt.claim.sub = '71000000-0000-0000-0000-000000000001';
+
+select results_eq(
+  $$
+    select loan_id, remaining_balance, installment_amount, today_scheduled_amount,
+      today_outstanding_amount, today_collected_amount, overdue_days
+    from public.collector_list_portfolio(current_setting('cobranzapro_test.today')::date)
+    where document_number = '83100044'
+  $$,
+  $$ values (null::uuid, 0.00::numeric, 0.00::numeric, 55.00::numeric, 0.00::numeric, 110.00::numeric, 0) $$,
+  'A payment that finishes the loan still counts today and keeps its installment in the route'
+);
+
+select results_eq(
+  $$
+    select loan_id, remaining_balance, installment_amount, today_scheduled_amount,
+      today_outstanding_amount, today_collected_amount, overdue_days
+    from public.collector_list_portfolio(current_setting('cobranzapro_test.today')::date)
+    where document_number = '84200055'
+  $$,
+  $$
+    select l.id, 220.00::numeric, 110.00::numeric, 55.00::numeric, 0.00::numeric, 20.00::numeric, 0
+    from public.loans l
+    join public.customers c on c.id = l.customer_id
+    where c.document_number = '84200055'
+      and l.status = 'active'
+  $$,
+  'A renewal keeps the payment and the installment of the day; the rest describes the new loan'
+);
+
+select results_eq(
+  $$
+    select today_scheduled_amount, today_outstanding_amount, today_collected_amount
+    from public.collector_list_portfolio(current_setting('cobranzapro_test.today')::date)
+    where document_number = '85300066'
+  $$,
+  $$ values (0.00::numeric, 0.00::numeric, 0.00::numeric) $$,
+  'A loan renewed without a payment of the day leaves the route: its installment was refinanced'
+);
+
+select is(
+  (
+    select today_collected_amount
+    from public.collector_list_portfolio(current_setting('cobranzapro_test.today')::date)
+    where document_number = '82000033'
+  ),
+  20.00::numeric,
+  'Voided payments of the day do not count'
+);
+
+select is(
+  (
+    select today_collected_amount
+    from public.collector_list_portfolio(current_setting('cobranzapro_test.today')::date)
+    where document_number = '86400077'
+  ),
+  0.00::numeric,
+  'Payments registered for another collector do not count, as in the cash closure'
+);
+
+select is(
+  (
+    select sum(today_collected_amount)
+    from public.collector_list_portfolio(current_setting('cobranzapro_test.today')::date)
+  ),
+  (
+    select (
+      b.cash_collected_amount - b.same_day_voided_cash_amount
+      + b.yape_collected_amount + b.plin_collected_amount + b.transfer_collected_amount
+      - b.same_day_voided_digital_amount
+    )::numeric(12,2)
+    from public.collector_cash_day_breakdown b
+    where b.collector_id = '71000000-0000-0000-0000-000000000001'
+      and b.business_date = current_setting('cobranzapro_test.today')::date
+  ),
+  'The route collects exactly what the cash closure counts for the day'
 );
 
 select * from finish();
