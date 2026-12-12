@@ -9,7 +9,7 @@
       "args": ["exec", "playwright-mcp"]
     },
     "supabase-uat": {
-      "serverUrl": "https://mcp.supabase.com/mcp?project_ref=idwbhwfyfvyaqsefvlnc&features=docs,database,debugging,development,functions"
+      "serverUrl": "https://mcp.supabase.com/mcp?project_ref=idwbhwfyfvyaqsefvlnc&read_only=true&features=docs,database,debugging,development,functions"
     },
     "supabase-prod": {
       "serverUrl": "https://mcp.supabase.com/mcp?project_ref=TU_PROJECT_REF_PROD&read_only=true&features=docs,database,debugging"
