@@ -548,8 +548,9 @@ Los códigos de requisito son referencias internas de este plan y no sustituyen 
 3. Buscar un cliente y usar cada filtro de cobranza.
 4. Cambiar el orden y recorrer la paginación.
 5. Abrir un cliente desde su tarjeta.
+6. Registrar un pago que termine de pagar un préstamo y comparar **Cobrado** con el total cobrado de **Cierre de caja**.
 
-**Resultado esperado:** la vista prioriza la cartera propia, los totales y contadores cambian coherentemente con los filtros y el detalle corresponde al cliente elegido.
+**Resultado esperado:** la vista prioriza la cartera propia, los totales y contadores cambian coherentemente con los filtros y el detalle corresponde al cliente elegido. **Cobrado** coincide con el total cobrado del cierre de caja, también después de un pago que termina o renueva un préstamo, y la meta del día no baja.
 
 **Resultado obtenido:** ________________________________________________________________  
 **Estado:** ☐ No ejecutado ☐ Aprobado ☐ Aprobado con observación ☐ Fallido ☐ Bloqueado  

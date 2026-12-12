@@ -103,6 +103,20 @@ const customers: StubCustomer[] = [
     dueToday: 0,
     collectedToday: 0,
   },
+  // Today's payment finished the loan: no active loan is left, but the payment and the
+  // installment due today stay in the day's route ("Préstamo pagado" and "Pagó hoy").
+  {
+    id: 'customer-finished-today',
+    dni: '74561238',
+    name: 'Teodoro Huamanchumo Villacorta',
+    address: 'Jr. Bolognesi 820, frente a la iglesia',
+    loanId: null,
+    installment: 0,
+    remaining: 0,
+    overdueDays: 0,
+    dueToday: 30,
+    collectedToday: 90,
+  },
   {
     id: 'customer-short-name',
     dni: '72345678',
@@ -136,7 +150,9 @@ const portfolio = customers.map((customer) => ({
   remaining_balance: customer.remaining,
   installment_amount: customer.installment,
   today_scheduled_amount: customer.dueToday,
-  today_outstanding_amount: customer.dueToday - customer.collectedToday,
+  today_outstanding_amount: customer.loanId
+    ? Math.max(0, customer.dueToday - customer.collectedToday)
+    : 0,
   today_collected_amount: customer.collectedToday,
   overdue_days: customer.overdueDays,
 }));
