@@ -191,6 +191,20 @@ describe('audit labels', () => {
     ).toBe('Préstamo reactivado porque se anuló su renovación: Renovación registrada por error');
   });
 
+  it('explains a loan settled by a payment without showing the payment id', () => {
+    expect(auditReasonLabel('Loan settled by payment 42f48866-caee-457b-8843-59a01b653a05')).toBe(
+      'Préstamo cancelado: el pago registrado cubrió todo el saldo',
+    );
+  });
+
+  it('explains a loan reopened by a voided payment and keeps the reason the user wrote', () => {
+    expect(
+      auditReasonLabel(
+        'Loan reopened because payment c0665007-eda6-4f7d-a31f-66e1d9b53208 was voided: Monto errado',
+      ),
+    ).toBe('Préstamo reactivado porque se anuló un pago: Monto errado');
+  });
+
   it('names the system when no user made the change', () => {
     expect(auditActorLabel({ actorId: null, actorName: null })).toBe('Sistema');
     expect(auditActorLabel({ actorId: 'admin-1', actorName: 'Rosa Díaz' })).toBe('Rosa Díaz');

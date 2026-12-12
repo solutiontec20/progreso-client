@@ -271,6 +271,23 @@ const SYSTEM_REASON_PREFIXES: ReadonlyArray<readonly [string, string]> = [
   ],
 ];
 
+const UUID = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
+
+/**
+ * System reasons that embed an internal payment id. The id means nothing to the reader (the
+ * payment itself is the neighbouring "Pago registrado" event), so the label leaves it out.
+ */
+const SYSTEM_REASON_PATTERNS: ReadonlyArray<readonly [RegExp, string]> = [
+  [
+    new RegExp(`^Loan settled by payment ${UUID}$`, 'i'),
+    'Préstamo cancelado: el pago registrado cubrió todo el saldo',
+  ],
+  [
+    new RegExp(`^Loan reopened because payment ${UUID} was voided: `, 'i'),
+    'Préstamo reactivado porque se anuló un pago: ',
+  ],
+];
+
 /** Spanish label of an action code; an unknown code reads as plain words. */
 export function auditActionLabel(action: string): string {
   const known = lookup(ACTION_LABELS, action);
@@ -312,7 +329,13 @@ export function auditReasonLabel(reason: string | null): string {
   if (known) return known;
 
   const prefix = SYSTEM_REASON_PREFIXES.find(([english]) => text.startsWith(english));
-  return prefix ? prefix[1] + text.slice(prefix[0].length) : text;
+  if (prefix) return prefix[1] + text.slice(prefix[0].length);
+
+  for (const [pattern, spanish] of SYSTEM_REASON_PATTERNS) {
+    const match = pattern.exec(text);
+    if (match) return spanish + text.slice(match[0].length);
+  }
+  return text;
 }
 
 /** Who made the change: a null actor means the system (migrations or processes without a user). */
